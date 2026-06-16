@@ -10,8 +10,9 @@
 #   make status         # show container status + capture counts
 
 UPSTREAM_COMPOSE := deploy/upstream/docker-compose.yml
+UPSTREAM_COMPOSE_EXTRA := $(wildcard deploy/upstream/compose.full.yaml deploy/upstream/compose.observability.yaml)
 OVERRIDE         := deploy/docker-compose.override.yaml
-COMPOSE          := docker compose -f $(UPSTREAM_COMPOSE) -f $(OVERRIDE)
+COMPOSE          := docker compose -f $(UPSTREAM_COMPOSE) $(foreach f,$(UPSTREAM_COMPOSE_EXTRA),-f $(f)) -f $(OVERRIDE)
 
 .PHONY: demo-fetch up down restart health status capture capture-all clean
 

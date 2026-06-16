@@ -1,5 +1,7 @@
 # Compose overlay that layers on top of the upstream OTel demo
 # docker-compose.yml (fetched into deploy/upstream/ by `make demo-fetch`).
+# For current upstream refs, `make demo-fetch` also pulls the default
+# extra compose layers and `make up` includes them automatically.
 #
 # Usage:
 #   docker compose \

@@ -18,10 +18,12 @@ require_tools curl jq
 log "Health check starting…"
 
 # 1. Containers
-if ! docker compose -f "$DEPLOY_DIR/upstream/docker-compose.yml" \
-                    -f "$DEPLOY_DIR/docker-compose.override.yaml" \
-                    ps --status running otel-collector \
-                    >/dev/null 2>&1; then
+compose_args=()
+while IFS= read -r -d '' arg; do
+  compose_args+=("$arg")
+done < <(compose_file_args)
+
+if ! docker compose "${compose_args[@]}" ps --status running otel-collector >/dev/null 2>&1; then
   err "otel-collector container is not running — try 'make up' first"
 fi
 ok "Collector container running"

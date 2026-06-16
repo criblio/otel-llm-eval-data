@@ -104,6 +104,10 @@ cp "$DEPLOY_DIR/otelcol-eval.yaml"       "$out_dir/data/configs/otelcol-eval.yam
 cp "$DEPLOY_DIR/docker-compose.override.yaml" "$out_dir/data/configs/docker-compose.override.yaml"
 [[ -f "$DEPLOY_DIR/upstream/docker-compose.yml" ]] \
   && cp "$DEPLOY_DIR/upstream/docker-compose.yml" "$out_dir/data/configs/upstream-docker-compose.yml"
+[[ -f "$DEPLOY_DIR/upstream/compose.full.yaml" ]] \
+  && cp "$DEPLOY_DIR/upstream/compose.full.yaml" "$out_dir/data/configs/upstream-compose.full.yaml"
+[[ -f "$DEPLOY_DIR/upstream/compose.observability.yaml" ]] \
+  && cp "$DEPLOY_DIR/upstream/compose.observability.yaml" "$out_dir/data/configs/upstream-compose.observability.yaml"
 curl -fsS "$FLAGD_UI_URL/api/read" > "$out_dir/data/configs/flagd-state.json" 2>/dev/null \
   || warn "Could not snapshot flagd state"
 

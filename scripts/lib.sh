@@ -47,3 +47,18 @@ require_tool() {
 require_tools() {
   for t in "$@"; do require_tool "$t"; done
 }
+
+compose_file_args() {
+  local upstream_dir="$DEPLOY_DIR/upstream"
+  local file
+
+  for file in \
+    "$upstream_dir/docker-compose.yml" \
+    "$upstream_dir/compose.full.yaml" \
+    "$upstream_dir/compose.observability.yaml"
+  do
+    [[ -f "$file" ]] && printf '%s\0%s\0' "-f" "$file"
+  done
+
+  printf '%s\0%s\0' "-f" "$DEPLOY_DIR/docker-compose.override.yaml"
+}
