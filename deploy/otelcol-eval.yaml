@@ -1,0 +1,176 @@
+# OTel collector config — capture pipeline for the LLM eval harness.
+#
+# This config REPLACES the default upstream-demo collector config when
+# our docker-compose.override.yaml is layered on top. It keeps the
+# standard demo receivers (OTLP for traces/logs/metrics from instrumented
+# services) and tees every signal to two destinations:
+#
+#   1. The demo's own exporters (so the demo UI keeps working).
+#   2. A `file` exporter per signal type, writing OTLP JSON to
+#      /data/eval/*.ndjson with rotation. The capture orchestrator
+#      reads these.
+#
+# The eval pipelines are deliberately separated from the demo's
+# pipelines — that lets us bypass any tail-sampling or transforms
+# applied to the demo path. We need EVERY span for rare-error scenarios
+# (#6 adFailure is ~10%/req on a low-traffic op — sampling loses it).
+#
+# Two receivers are intentionally commented out: `kafkametrics` and
+# `k8sobjects`. Enabling them changes scenarios #2 (kafkaQueueProblems)
+# and #12 (failedReadinessProbe) from RCA-hard (epistemic discipline)
+# to RCA-easy (multi-signal literacy). See docs/scenarios.md.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  # Host process metrics — provides process.cpu.utilization /
+  # process.memory.usage in addition to the per-language runtime
+  # metrics each instrumented service already emits. Useful for
+  # scenarios #10 (adHighCpu) and #11 (emailMemoryLeak).
+  hostmetrics:
+    collection_interval: 15s
+    scrapers:
+      cpu: {}
+      memory: {}
+      load: {}
+      filesystem:
+        exclude_mount_points:
+          mount_points: ["/dev/*", "/proc/*", "/sys/*", "/var/lib/docker/*"]
+          match_type: regexp
+      process:
+        mute_process_name_error: true
+        mute_process_io_error: true
+
+  # ── Conditional receivers (off by default) ──────────────────
+  #
+  # Uncomment to make scenario #2 (kafkaQueueProblems) RCA-easy.
+  # Requires kafka:9092 reachable from the collector container.
+  #
+  # kafkametrics:
+  #   brokers: ["kafka:9092"]
+  #   protocol_version: 3.0.0
+  #   scrapers: [consumers, brokers, topics]
+  #   collection_interval: 15s
+  #
+  # Uncomment to make scenario #12 (failedReadinessProbe) RCA-easy.
+  # Requires k8s — does NOT work under docker-compose. Documented
+  # here for completeness; for compose-based runs, scenario #12 is
+  # epistemic-discipline-only.
+  #
+  # k8sobjects:
+  #   objects:
+  #     - name: events
+  #       mode: watch
+
+processors:
+  batch:
+    send_batch_size: 8192
+    timeout: 5s
+
+  # Promote service.name to a top-level resource attribute on every
+  # signal so the file exporter's emitted JSON is one `jq` step
+  # away from per-service grouping.
+  resource:
+    attributes:
+      - key: service.name
+        action: insert
+        from_attribute: service.name
+
+exporters:
+  # Demo-side exporters — keep the upstream demo working. These
+  # mirror the stock upstream config; adjust if upstream changes.
+  otlphttp/logs:
+    endpoint: "http://opensearch:9200"
+    tls:
+      insecure: true
+  otlphttp/prometheus:
+    endpoint: "http://prometheus:9090/api/v1/otlp"
+    tls:
+      insecure: true
+  otlp/jaeger:
+    endpoint: "jaeger:4317"
+    tls:
+      insecure: true
+
+  # ── Eval-side: write OTLP JSON to disk, one batch per line ──
+  #
+  # `format: json` is critical — `proto` is unreadable by jq.
+  # `compression: ""` keeps files grep/jq-friendly.
+  # Rotation keeps disk bounded across long capture runs.
+  file/traces:
+    path: /data/eval/traces.ndjson
+    format: json
+    compression: ""
+    rotation:
+      max_megabytes: 100
+      max_days: 7
+      max_backups: 10
+      localtime: true
+
+  file/logs:
+    path: /data/eval/logs.ndjson
+    format: json
+    compression: ""
+    rotation:
+      max_megabytes: 100
+      max_days: 7
+      max_backups: 10
+      localtime: true
+
+  file/metrics:
+    path: /data/eval/metrics.ndjson
+    format: json
+    compression: ""
+    rotation:
+      max_megabytes: 100
+      max_days: 7
+      max_backups: 10
+      localtime: true
+
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    logs:
+      level: info
+
+  pipelines:
+    # ── Eval pipelines: no tail sampler, no transform ────────
+    traces/eval:
+      receivers: [otlp]
+      processors: [resource, batch]
+      exporters: [file/traces]
+
+    logs/eval:
+      receivers: [otlp]
+      processors: [resource, batch]
+      exporters: [file/logs]
+
+    metrics/eval:
+      receivers: [otlp, hostmetrics]
+      processors: [resource, batch]
+      exporters: [file/metrics]
+
+    # ── Demo pipelines: forward to demo backends so the demo
+    # UIs keep working. Separate from the eval branch so anything
+    # applied here doesn't pollute the captured data.
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/jaeger, debug]
+
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/logs, debug]
+
+    metrics:
+      receivers: [otlp, hostmetrics]
+      processors: [batch]
+      exporters: [otlphttp/prometheus, debug]

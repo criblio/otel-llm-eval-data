@@ -1,0 +1,41 @@
+id: imageSlowLoad
+flag: imageSlowLoad
+variant: "10sec"
+domain_rank: none
+rca_rank: none
+
+# NEGATIVE CONTROL by default (backend traces only). Could become
+# detectable if browser-side OTel JS spans reach the collector.
+# Document findings in docs/sessions/ when validated.
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      With backend-only telemetry: nothing. frontend /
+      frontend-proxy p95 stays under 400ms regardless of variant.
+      With browser-side OTel JS reaching the collector: image-URL
+      spans of seconds-long duration may appear from the
+      frontend's browser instrumentation. Verify on first run.
+  - signal: logs
+    description: |
+      Nothing backend-side.
+  - signal: metrics
+    description: |
+      Nothing backend-side.
+
+issue:
+  summary: |
+    A client-side (browser) delay in the Next.js frontend's image
+    loading code. Does NOT produce a backend span with high
+    duration. Requires Real User Monitoring or synthetic browser
+    monitoring to catch (or the demo's browser-side OTel JS
+    instrumentation, if collected).
+  affected_services:
+    - frontend
+  injection_mechanism: |
+    flagd variant check inside the Next.js client-side code;
+    inserts a synthetic delay in the image-load path.

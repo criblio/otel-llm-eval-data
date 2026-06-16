@@ -1,0 +1,37 @@
+id: adFailure
+flag: adFailure
+variant: "on"
+domain_rank: medium
+rca_rank: easy
+
+# Chronic low-rate (10%) Bernoulli failure. Needs a longer
+# observation window so enough trials surface a stable rate signal.
+baseline_window: 5m
+observation_window: 15m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      ~10% of ad.GetAds gRPC spans have status.code=2 with
+      UNAVAILABLE. Only GetAds is gated — getAdsByCategory and
+      getRandomAds serve cleanly.
+  - signal: logs
+    description: |
+      Intermittent ERROR records from the ad service.
+  - signal: metrics
+    description: |
+      Per-operation error counter / rate increments on
+      ad.GetAds; rate-limited operations show a steady ~10%
+      failure ratio over a long enough window.
+
+issue:
+  summary: |
+    The ad service's oteldemo.AdService/GetAds handler throws
+    UNAVAILABLE on a 1-in-10 random check. Only the top-level
+    GetAds RPC is gated; other ad RPCs continue serving cleanly.
+  affected_services:
+    - ad
+  injection_mechanism: |
+    flagd boolean + random.nextInt(10)==0 inside AdService.java.
+    Bernoulli trial per request; not a hard-error pattern.

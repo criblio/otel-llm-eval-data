@@ -1,0 +1,30 @@
+id: paymentUnreachable
+flag: paymentUnreachable
+variant: "on"
+domain_rank: easy
+rca_rank: easy
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      100% of payment-bound spans return UNAVAILABLE. The
+      checkout → payment edge in the span graph shows total failure.
+  - signal: logs
+    description: |
+      Connection-refused / UNAVAILABLE error log records from
+      checkout when calling payment.
+
+issue:
+  summary: |
+    Payment is completely unreachable. Every checkout attempt fails
+    when it tries to call payment.Charge.
+  affected_services:
+    - payment
+    - checkout
+  injection_mechanism: |
+    flagd boolean check; the payment service refuses connections or
+    returns gRPC UNAVAILABLE on every call when the flag is on.

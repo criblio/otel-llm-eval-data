@@ -1,0 +1,32 @@
+id: productCatalogFailure
+flag: productCatalogFailure
+variant: "on"
+domain_rank: medium
+rca_rank: easy
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      product-catalog spans error for traffic touching one specific
+      product. Error spans carry the product ID in span attributes.
+  - signal: logs
+    description: |
+      ERROR records mentioning the specific product ID in body /
+      attributes.
+
+issue:
+  summary: |
+    The product-catalog service errors on requests for one specific
+    product ID (`OLJCESPC7Z` historically). Background traffic looks
+    normal; only the affected product's traces fail.
+  affected_services:
+    - product-catalog
+    - checkout
+    - frontend
+  injection_mechanism: |
+    flagd boolean check; when on, the product-catalog GetProduct
+    handler throws on a hard-coded product ID match.

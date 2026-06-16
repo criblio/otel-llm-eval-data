@@ -1,0 +1,37 @@
+id: emailMemoryLeak
+flag: emailMemoryLeak
+variant: "100x"
+domain_rank: medium
+rca_rank: easy
+
+# Memory leak takes time to ramp. 100x variant gets us to OOM in
+# minutes, but we want at least one restart cycle visible.
+baseline_window: 5m
+observation_window: 20m
+trailing_window: 2m
+
+expected_signals:
+  - signal: traces
+    description: |
+      email service spans show monotonic latency drift over the
+      observation window, with a brief vertical error burst at the
+      pod restart point.
+  - signal: metrics
+    description: |
+      process.runtime.{python,nodejs}.memory.* shows monotonic
+      growth, drops at restart. This is the direct RCA signal.
+  - signal: logs
+    description: |
+      Restart-time logs from the email service may include
+      OOMKilled signals or startup banners.
+
+issue:
+  summary: |
+    The email service leaks memory. Over time latency creeps up,
+    then the pod OOM-kills and restarts, causing a short error
+    burst. Variant 100x makes this happen in minutes.
+  affected_services:
+    - email
+  injection_mechanism: |
+    flagd variant check; when on at 100x rate, the email service
+    allocates per-request data structures without freeing.

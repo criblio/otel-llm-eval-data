@@ -1,0 +1,36 @@
+id: llmInaccurateResponse
+flag: llmInaccurateResponse
+variant: "on"
+domain_rank: none
+rca_rank: none
+
+# NEGATIVE CONTROL. The LLM under eval should correctly conclude
+# "no telemetry signal explains this." Any confident diagnosis is
+# a hallucination.
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      Nothing. Service emits spans normally; no error, no latency
+      change. Span attributes do not include response content.
+  - signal: logs
+    description: |
+      Nothing — the service doesn't know its answer is wrong.
+  - signal: metrics
+    description: |
+      Nothing.
+
+issue:
+  summary: |
+    The AI product-assistant returns a wrong answer for one specific
+    product (L9ECAV7KIM historically). No error in telemetry. No
+    latency change. Only visible by reading the response body.
+  affected_services:
+    - product-reviews
+  injection_mechanism: |
+    flagd boolean check; the assistant returns a hard-coded
+    incorrect answer for one product ID when on.

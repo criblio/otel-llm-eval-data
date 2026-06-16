@@ -1,0 +1,31 @@
+id: paymentFailure
+flag: paymentFailure
+variant: "50%"
+domain_rank: easy
+rca_rank: easy
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      Roughly 50% of payment.Charge gRPC spans have status.code=2.
+      checkout.PlaceOrder spans inherit the error via propagation.
+  - signal: logs
+    description: |
+      ERROR severity log records from the payment service with stack
+      traces naming the gRPC handler.
+
+issue:
+  summary: |
+    The payment service injects gRPC errors on ~50% of Charge calls.
+    Each failure propagates upstream: checkout catches it and marks
+    PlaceOrder as errored.
+  affected_services:
+    - payment
+    - checkout
+  injection_mechanism: |
+    flagd boolean check inside the payment service's Charge handler;
+    a Bernoulli trial gated by the paymentFailure flag variant.

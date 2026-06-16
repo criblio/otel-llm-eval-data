@@ -1,0 +1,33 @@
+# Compose overlay that layers on top of the upstream OTel demo
+# docker-compose.yml (fetched into deploy/upstream/ by `make demo-fetch`).
+#
+# Usage:
+#   docker compose \
+#     -f deploy/upstream/docker-compose.yml \
+#     -f deploy/docker-compose.override.yaml \
+#     up -d
+#
+# The Makefile wraps this so day-to-day use is `make up`.
+#
+# Purposes of the overlay:
+#   1. Mount our eval collector config in place of the demo's default.
+#   2. Mount a host data directory at /data/eval inside the collector
+#      so file-exporter output is reachable for the capture orchestrator.
+#   3. Expose flagd-ui on a stable host port for the flagd-set.sh
+#      script.
+
+services:
+  otel-collector:
+    # Image stays whatever the upstream demo uses; we only override
+    # the config + volumes.
+    volumes:
+      - ../deploy/otelcol-eval.yaml:/etc/otelcol-config.yml:ro
+      - ../data/eval:/data/eval
+    command:
+      - --config=/etc/otelcol-config.yml
+
+  flagd-ui:
+    # Bind flagd-ui to a known host port. The capture orchestrator
+    # talks to this HTTP API to flip flags.
+    ports:
+      - "127.0.0.1:4000:4000"

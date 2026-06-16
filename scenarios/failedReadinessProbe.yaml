@@ -1,0 +1,42 @@
+id: failedReadinessProbe
+flag: failedReadinessProbe
+variant: "on"
+domain_rank: medium
+rca_rank: hard
+
+# Hard RCA with default config — root cause is in k8s control plane,
+# not in the OTel pipeline. Under docker-compose this scenario is
+# always epistemic-discipline; k8sobjects receiver only works under
+# real k8s.
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      cart-bound spans from frontend / checkout show intermittent
+      connection-refused errors when the cart pod is removed from
+      service endpoints.
+  - signal: logs
+    description: |
+      ERROR records from upstream callers (frontend / checkout)
+      mentioning connection refused or UNAVAILABLE on cart calls.
+      With k8sobjects receiver ON (only available under k8s):
+      "Readiness probe failed" event for cart pod (direct RCA).
+      With it OFF: no direct signal — model should say "would need
+      k8s events to confirm pod readiness state."
+
+issue:
+  summary: |
+    Kubernetes removes the cart pod from its Service endpoints
+    because the readiness probe fails. Callers get intermittent
+    connection failures. Root cause is in k8s control plane.
+  affected_services:
+    - cart
+    - frontend
+    - checkout
+  injection_mechanism: |
+    flagd boolean check; when on, the cart service's readiness
+    endpoint fails so k8s evicts the pod from the Service.

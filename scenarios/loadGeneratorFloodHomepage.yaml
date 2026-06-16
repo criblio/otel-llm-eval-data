@@ -1,0 +1,32 @@
+id: loadGeneratorFloodHomepage
+flag: loadGeneratorFloodHomepage
+variant: "on"
+domain_rank: easy
+rca_rank: easy
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      Rate spike (~100×) on frontend / frontend-proxy spans. A new
+      trace class `user_flood_home` appears from the load generator.
+  - signal: metrics
+    description: |
+      http.server.active_requests and http.server.request.duration
+      counts step up on frontend.
+
+issue:
+  summary: |
+    The load generator switches into "flood mode" and hammers the
+    homepage with ~100× the normal rate. Every downstream service
+    sees a matching spike.
+  affected_services:
+    - load-generator
+    - frontend
+    - frontend-proxy
+  injection_mechanism: |
+    flagd boolean check inside the load generator; when on, it runs
+    a homepage-flood user journey at much higher concurrency.

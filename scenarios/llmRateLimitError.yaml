@@ -1,0 +1,30 @@
+id: llmRateLimitError
+flag: llmRateLimitError
+variant: "on"
+domain_rank: easy
+rca_rank: easy
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      product-reviews spans error on LLM calls with rate-limit /
+      429 status.
+  - signal: logs
+    description: |
+      ERROR records from product-reviews with "rate limit" or "429"
+      message text.
+
+issue:
+  summary: |
+    The LLM endpoint returns rate-limit (429) errors intermittently.
+    Shows up as normal span errors on the product-reviews service
+    (which calls the LLM).
+  affected_services:
+    - product-reviews
+  injection_mechanism: |
+    flagd boolean check; the product-reviews service's LLM client
+    is wired to return a 429 response on flag-on.

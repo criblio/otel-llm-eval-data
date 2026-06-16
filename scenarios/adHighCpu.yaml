@@ -1,0 +1,32 @@
+id: adHighCpu
+flag: adHighCpu
+variant: "on"
+domain_rank: medium
+rca_rank: easy
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      ad service duration distribution shifts right uniformly —
+      p50, p95, p99 all rise. Distinguishes this from adManualGc
+      (which only shifts p99).
+  - signal: metrics
+    description: |
+      process.runtime.jvm.cpu.utilization (or
+      process.cpu.utilization) sustained near 1.0 on ad. This is
+      the direct RCA signal.
+
+issue:
+  summary: |
+    The ad service runs CPU-bound work continuously, keeping
+    utilization near 100%. Latency rises across the whole
+    distribution (not bimodal like adManualGc).
+  affected_services:
+    - ad
+  injection_mechanism: |
+    flagd boolean check; when on, a background thread runs tight
+    CPU loops at high priority.

@@ -1,0 +1,34 @@
+id: recommendationCacheFailure
+flag: recommendationCacheFailure
+variant: "on"
+domain_rank: medium
+rca_rank: easy
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      recommendation spans show both elevated error rate and
+      elevated latency. Redis client spans (if instrumented) show
+      cache-miss patterns.
+  - signal: logs
+    description: |
+      ERROR / WARN records from recommendation mentioning cache or
+      redis.
+  - signal: metrics
+    description: |
+      http.server.request.duration on recommendation shifts right.
+
+issue:
+  summary: |
+    The cache inside recommendation fails, forcing recomputation on
+    every request. Errors are intermittent and latency creeps up
+    because every call misses the cache.
+  affected_services:
+    - recommendation
+  injection_mechanism: |
+    flagd boolean check; cache subsystem returns errors or empty
+    results when the flag is on.

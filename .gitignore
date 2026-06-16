@@ -1,0 +1,21 @@
+.env
+.env.local
+.DS_Store
+*.swp
+*.tmp
+
+# Captured runs are large + gitignored — they are inputs to the
+# downstream eval repo, not source.
+/captures/*
+!/captures/.gitkeep
+
+# Fetched upstream demo bits (we don't vendor them).
+/deploy/upstream/*
+!/deploy/upstream/.gitkeep
+
+# Collector live output before slicing (rotation writes here).
+/data/
+
+# Editor / OS noise
+.idea/
+.vscode/

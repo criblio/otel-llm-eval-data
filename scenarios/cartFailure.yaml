@@ -1,0 +1,32 @@
+id: cartFailure
+flag: cartFailure
+variant: "on"
+domain_rank: easy
+rca_rank: easy
+
+baseline_window: 5m
+observation_window: 10m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      cart gRPC method spans (e.g. EmptyCart, GetCart) error with
+      status.code=2. checkout spans that depend on cart propagate
+      the error.
+  - signal: logs
+    description: |
+      ERROR records from the cart service with stack traces.
+
+issue:
+  summary: |
+    The cart service throws exceptions on gRPC method calls. Checkout
+    depends on cart for fetch + clear operations, so checkout errors
+    propagate from cart.
+  affected_services:
+    - cart
+    - checkout
+    - frontend
+  injection_mechanism: |
+    flagd boolean check inside cart gRPC handlers; the service throws
+    a hard exception when the flag is on.

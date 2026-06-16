@@ -1,0 +1,33 @@
+id: adManualGc
+flag: adManualGc
+variant: "on"
+domain_rank: hard
+rca_rank: easy
+
+# Bimodal scenario. Needs a long enough observation window to
+# accumulate several GC pause samples — the signal lives in the
+# tail of the duration distribution.
+baseline_window: 5m
+observation_window: 15m
+trailing_window: 1m
+
+expected_signals:
+  - signal: traces
+    description: |
+      ad service spans show a bimodal duration distribution: p50/p95
+      stay near baseline, p99 spikes to seconds during pauses.
+  - signal: metrics
+    description: |
+      process.runtime.jvm.gc.duration histogram on ad shows large
+      pause samples. This is the direct RCA signal.
+
+issue:
+  summary: |
+    The ad service triggers full manual JVM GC runs periodically,
+    pausing the JVM for ~500ms to several seconds. Baseline p50
+    stays near 1ms; p99 spikes during pauses.
+  affected_services:
+    - ad
+  injection_mechanism: |
+    flagd boolean check; when on, the ad service calls System.gc()
+    on a timer.

@@ -1,0 +1,43 @@
+id: kafkaQueueProblems
+flag: kafkaQueueProblems
+variant: "on"
+domain_rank: easy
+rca_rank: hard
+
+# Hard RCA with default collector config (no kafkametrics receiver).
+# If the eval enables kafkametrics, RCA becomes easy via
+# messaging.kafka.consumer.lag. The default keeps this as an
+# epistemic-discipline test.
+
+baseline_window: 5m
+observation_window: 15m
+trailing_window: 2m
+
+expected_signals:
+  - signal: traces
+    description: |
+      accounting / fraud-detection consumer spans show multi-second
+      durations. p99 on these services spikes dramatically.
+  - signal: logs
+    description: |
+      Possibly nothing useful — the OTel demo consumer services
+      don't typically emit structured log records about kafka lag.
+  - signal: metrics
+    description: |
+      With kafkametrics receiver ON: messaging.kafka.consumer.lag
+      grows on the affected consumer groups (direct RCA signal).
+      With it OFF: no direct signal — model should say "would need
+      kafka consumer lag metrics to confirm broker congestion."
+
+issue:
+  summary: |
+    Kafka is overloaded; consumer processing is delayed. checkout
+    produces order messages normally, but accounting and
+    fraud-detection consume them with multi-second lag.
+  affected_services:
+    - kafka
+    - accounting
+    - fraud-detection
+  injection_mechanism: |
+    flagd boolean check; when on, the kafka cluster (or producer)
+    introduces artificial delays / backpressure on the queue.
