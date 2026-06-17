@@ -23,8 +23,8 @@ services:
     # Image stays whatever the upstream demo uses; we only override
     # the config + volumes.
     volumes:
-      - ../deploy/otelcol-eval.yaml:/etc/otelcol-config.yml:ro
-      - ../data/eval:/data/eval
+      - ../otelcol-eval.yaml:/etc/otelcol-config.yml:ro
+      - ../../data/eval:/data/eval
     command:
       - --config=/etc/otelcol-config.yml
 

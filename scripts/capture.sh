@@ -88,14 +88,23 @@ for sig in traces logs metrics; do
 done
 
 # Flatten each signal into a one-record-per-line view that's grep-able
-# by service name.
+# by service name. Include rotated files copied above, since high-volume
+# captures often rotate traces during the capture window.
 for sig in traces logs metrics; do
-  in="$out_dir/data/$sig/$sig.ndjson"
   out="$out_dir/data/$sig/$sig.flat.ndjson"
-  if [[ -f "$in" ]]; then
-    "$REPO_ROOT/scripts/flatten-otlp.sh" "$sig" < "$in" > "$out"
+  : > "$out"
+  batches=0
+  for sig_file in "$out_dir/data/$sig"/*.ndjson; do
+    [[ -f "$sig_file" ]] || continue
+    [[ "$sig_file" == "$out" ]] && continue
+    "$REPO_ROOT/scripts/flatten-otlp.sh" "$sig" < "$sig_file" >> "$out"
+    batches=$(( batches + $(wc -l <"$sig_file") ))
+  done
+  if (( batches > 0 )); then
     n=$(wc -l <"$out")
-    ok "$sig: $(wc -l <"$in") batches → $n flattened records"
+    ok "$sig: $batches batches → $n flattened records"
+  else
+    rm -f "$out"
   fi
 done
 
@@ -168,5 +177,8 @@ cat > "$out_dir/meta.json" <<EOF
   }
 }
 EOF
+
+# Generate the downstream Prep manifest after all referenced files exist.
+"$REPO_ROOT/scripts/generate-manifest.sh" "$out_dir"
 
 ok "Capture complete: $out_dir"

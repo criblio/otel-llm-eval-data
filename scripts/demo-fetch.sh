@@ -7,46 +7,36 @@
 
 source "$(dirname "$0")/lib.sh"
 
-require_tools curl
+require_tools curl tar
 
 UPSTREAM_REF="${UPSTREAM_REF:-main}"
-UPSTREAM_BASE="https://raw.githubusercontent.com/open-telemetry/opentelemetry-demo/${UPSTREAM_REF}"
+UPSTREAM_ARCHIVE="https://github.com/open-telemetry/opentelemetry-demo/archive/${UPSTREAM_REF}.tar.gz"
 
 dest="$DEPLOY_DIR/upstream"
 mkdir -p "$dest"
-rm -f \
-  "$dest/docker-compose.yml" \
-  "$dest/compose.full.yaml" \
-  "$dest/compose.observability.yaml" \
-  "$dest/.env"
-
-fetch_file() {
-  local remote_path="$1"
-  local local_path="$2"
-
-  curl -fsSL -o "$local_path" "$UPSTREAM_BASE/$remote_path"
-}
+tmp_archive="$(mktemp)"
+cleanup() { rm -f "$tmp_archive"; }
+trap cleanup EXIT
 
 log "Fetching upstream OTel demo from ref '$UPSTREAM_REF'"
 
-if fetch_file "docker-compose.yml" "$dest/docker-compose.yml" 2>/dev/null; then
+curl -fsSL -o "$tmp_archive" "$UPSTREAM_ARCHIVE" \
+  || err "Could not download upstream archive for ref '$UPSTREAM_REF'"
+
+tar -xzf "$tmp_archive" --strip-components=1 -C "$dest" \
+  || err "Could not extract upstream archive"
+
+if [[ ! -f "$dest/docker-compose.yml" && -f "$dest/compose.yaml" ]]; then
+  cp "$dest/compose.yaml" "$dest/docker-compose.yml"
+  ok "Wrote $dest/docker-compose.yml (from upstream compose.yaml)"
+elif [[ -f "$dest/docker-compose.yml" ]]; then
   ok "Wrote $dest/docker-compose.yml"
 else
-  fetch_file "compose.yaml" "$dest/docker-compose.yml" \
-    || err "Could not download docker-compose.yml or compose.yaml from upstream"
-  ok "Wrote $dest/docker-compose.yml (from upstream compose.yaml)"
-
-  fetch_file "compose.full.yaml" "$dest/compose.full.yaml" \
-    || err "Could not download compose.full.yaml from upstream"
-  ok "Wrote $dest/compose.full.yaml"
-
-  fetch_file "compose.observability.yaml" "$dest/compose.observability.yaml" \
-    || err "Could not download compose.observability.yaml from upstream"
-  ok "Wrote $dest/compose.observability.yaml"
+  err "Upstream archive did not include docker-compose.yml or compose.yaml"
 fi
 
-# Some upstream services reference a .env in the same dir.
-fetch_file ".env" "$dest/.env" 2>/dev/null \
-  || warn "No upstream .env (may be normal)"
+[[ -f "$dest/compose.full.yaml" ]] && ok "Wrote $dest/compose.full.yaml"
+[[ -f "$dest/compose.observability.yaml" ]] && ok "Wrote $dest/compose.observability.yaml"
+[[ -f "$dest/.env" ]] || warn "No upstream .env (may be normal)"
 
 log "Done. Run 'make up' to start the stack."

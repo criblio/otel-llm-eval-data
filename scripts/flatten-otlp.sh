@@ -28,7 +28,7 @@ case "${1:-}" in
       | . + {
           service: $svc,
           scope_name: $scope.name,
-          duration_ms: ((.endTimeUnixNano | tonumber) - (.startTimeUnixNano | tonumber)) / 1000000
+          duration_ms: (((.endTimeUnixNano | tonumber) - (.startTimeUnixNano | tonumber)) / 1000000)
         }
     '
     ;;

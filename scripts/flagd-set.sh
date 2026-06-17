@@ -23,9 +23,10 @@ read_state() {
 }
 
 write_state() {
-  local body="$1"
+  local body="$1" payload
+  payload=$(jq -n --argjson data "$body" '{data: $data}')
   curl -fsS -X POST -H 'content-type: application/json' \
-       -d "$body" "$FLAGD_UI_URL/api/write" >/dev/null \
+       -d "$payload" "$FLAGD_UI_URL/api/write" >/dev/null \
     || err "Failed to write flag state to flagd-ui"
 }
 
@@ -50,7 +51,7 @@ set_flag() {
   current=$(read_state)
   # Validate the variant exists for this flag
   echo "$current" | jq -e --arg f "$flag" --arg v "$variant" \
-    '.flags[$f].variants[$v]' >/dev/null \
+    '.flags[$f].variants | has($v)' >/dev/null \
     || err "Unknown variant '$variant' for flag '$flag'. Use --list to see options."
   local next
   next=$(echo "$current" | jq --arg f "$flag" --arg v "$variant" \
